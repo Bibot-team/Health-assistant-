@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiểm Tra Sức Khỏe Tổng Quát (BMI & WHR)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'bg-main': '#FCF4D7', // Nền chính
+                        'btn-light': '#FBEFE3', // Nút bấm nhẹ
+                        'btn-dark': '#D9E6EC', // Nút bấm tối
+                        'result-green': '#10b981', // Bình thường (xanh lá)
+                        'result-yellow': '#f59e0b', // Thừa cân (vàng)
+                        'result-red': '#ef4444', // Béo phì/Nguy hiểm (đỏ)
+                        'result-blue': '#3b82f6', // Cân nặng thấp (xanh dương)
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Thiết lập font Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+
+        /* Custom scrollbar cho các box nội dung */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #D9E6EC;
+            border-radius: 20px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background-color: #FCF4D7;
+        }
+
+        /* Responsive layout cho biểu đồ thang màu */
+        .bmi-scale-bar div {
+            flex-shrink: 0;
+            transition: all 0.5s ease;
+        }
+
+        /* Thêm hiệu ứng cho nút bấm */
+        .tab-button, .action-button {
+            transition: all 0.2s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .tab-button:hover, .action-button:hover {
+            opacity: 0.9;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        .tab-button.active {
+            border-bottom: 3px solid #f59e0b; /* Màu nhấn cho tab active */
+            background-color: #FBEFE3;
+        }
+
+        /* Định dạng cho mục "Đang cập nhật" */
+        .updating-status {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+    </style>
+</head>
+<body class="bg-bg-main min-h-screen font-sans text-gray-800 p-4 sm:p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl p-4 sm:p-8">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-center mb-6 text-gray-900">
+            KIỂM TRA SỨC KHỎE TỔNG QUÁT
+        </h1>
+
+        <div class="flex flex-wrap justify-center border-b border-gray-200 mb-6">
+            <button id="tab-calculator" class="tab-button active py-3 px-4 sm:px-6 text-sm sm:text-base font-semibold text-gray-700 bg-btn-light rounded-t-lg" onclick="showTab('calculator')">
+                1. Tính Toán & Phân Tích
+            </button>
+            <button id="tab-recommendations" class="tab-button py-3 px-4 sm:px-6 text-sm sm:text-base font-semibold text-gray-700 hover:bg-btn-light rounded-t-lg" onclick="showTab('recommendations')">
+                2. Gợi Ý Sức Khỏe
+            </button>
+            <button id="tab-nutrition" class="tab-button py-3 px-4 sm:px-6 text-sm sm:text-base font-semibold text-gray-700 hover:bg-btn-light rounded-t-lg" onclick="showTab('nutrition')">
+                3. Công Thức Dinh Dưỡng
+            </button>
+            <button id="tab-exercise-ref" class="tab-button py-3 px-4 sm:px-6 text-sm sm:text-base font-semibold text-gray-700 hover:bg-btn-light rounded-t-lg" onclick="showTab('exercise-ref')">
+                4. Bài Tập Tham Khảo
+            </button>
+        </div>
+
+        <div id="content-calculator" class="tab-content">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="p-4 bg-btn-dark/50 rounded-lg shadow-inner">
+                    <h2 class="text-xl font-bold mb-4">Nhập Thông Tin Cá Nhân</h2>
+                    <div class="space-y-4">
+                        <div class="flex flex-col">
+                            <label for="weight" class="text-sm font-medium mb-1">Cân nặng (kg):</label>
+                            <input type="number" id="weight" placeholder="VD: 65" class="p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" min="0" step="0.1">
+                        </div>
+                        <div class="flex flex-col">
+                            <label for="height" class="text-sm font-medium mb-1">Chiều cao (m):</label>
+                            <input type="number" id="height" placeholder="VD: 1.70" class="p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" min="0" step="0.01">
+                        </div>
+                        <div class="flex flex-col">
+                            <label for="waist" class="text-sm font-medium mb-1">Chu vi vòng eo (cm):</label>
+                            <input type="number" id="waist" placeholder="VD: 75" class="p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" min="0" step="1">
+                        </div>
+                        <div class="flex flex-col">
+                            <label for="hip" class="text-sm font-medium mb-1">Chu vi vòng mông (cm):</label>
+                            <input type="number" id="hip" placeholder="VD: 90" class="p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500" min="0" step="1">
+                        </div>
+                        <div class="flex flex-col">
+                            <label for="gender" class="text-sm font-medium mb-1">Giới tính:</label>
+                            <select id="gender" class="p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                                <option value="male">Nam</option>
+                                <option value="female">Nữ</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button class="action-button w-full mt-6 py-3 px-4 bg-btn-dark font-bold text-gray-800 rounded-lg shadow-md hover:bg-btn-dark/80" onclick="calculateAndAnalyze()">
+                        TÍNH TOÁN VÀ PHÂN TÍCH
+                    </button>
+                    <div id="error-message" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded hidden"></div>
+                </div>
+
+                <div class="p-4 bg-btn-light/50 rounded-lg shadow-inner">
+                    <h2 class="text-xl font-bold mb-4">Kết Quả Phân Tích</h2>
+                    <div id="result-display" class="space-y-4">
+                        <p class="text-center text-gray-500 italic">Vui lòng nhập thông tin và nhấn "Tính toán" để xem kết quả.</p>
+                    </div>
+                    
+                    <div id="ai-hint" class="mt-4 p-3 bg-yellow-100 border border-yellow-400 text-yellow-800 rounded hidden transition-all duration-300">
+                        <p class="font-bold">✨ Gợi ý Sức khỏe đã sẵn sàng!</p>
+                        <p class="text-sm">Vui lòng chuyển sang tab <span class="font-extrabold text-blue-600">"2. Gợi Ý Sức Khỏe"</span> để xem đề xuất món ăn và bài tập cá nhân hóa.</p>
+                    </div>
+
+                    <h3 class="text-lg font-bold mt-6 mb-3 border-t pt-4">Lịch sử BMI (Local Storage)</h3>
+                    <div id="history-display" class="custom-scrollbar h-24 overflow-y-auto p-2 bg-white rounded-md border border-gray-200">
+                        <p class="text-center text-sm text-gray-500 italic">Đang tải lịch sử...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-recommendations" class="tab-content hidden">
+            <h2 class="text-2xl font-bold mb-4">Gợi Ý Dinh Dưỡng & Bài Tập</h2>
+            <p class="mb-4 text-gray-600">Dưới đây là các gợi ý được cá nhân hóa dựa trên chỉ số BMI hiện tại của bạn.</p>
+
+            <div id="health-recommendations" class="p-6 bg-btn-light rounded-lg shadow-md min-h-48 custom-scrollbar max-h-96 overflow-y-auto space-y-4">
+                <p class="text-center text-gray-500 italic updating-status">Vui lòng tính toán BMI/WHR ở tab 1 để nhận gợi ý sức khỏe...</p>
+            </div>
+        </div>
+
+        <div id="content-nutrition" class="tab-content hidden">
+            <h2 class="text-2xl font-bold mb-4">Công Thức Dinh Dưỡng (Theo Trạng Thái)</h2>
+            <div id="nutrition-recipes" class="space-y-6">
+                <p class="text-center text-xl font-semibold text-gray-500 updating-status p-10 bg-btn-light rounded-lg">Đang cập nhật công thức từ tài liệu "Đề xuất món ăn.docx"...</p>
+            </div>
+        </div>
+
+        <div id="content-exercise-ref" class="tab-content hidden">
+            <h2 class="text-2xl font-bold mb-4">Bài Tập Thể Dục Tham Khảo (YouTube)</h2>
+            <p class="mb-4 text-gray-600">Các nút bấm dưới đây dẫn đến các video bài tập phổ biến trên YouTube. Hãy chọn bài tập phù hợp với mục tiêu của bạn.</p>
+
+            <div id="exercise-links" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <p class="col-span-full text-center text-xl font-semibold text-gray-500 updating-status p-10 bg-btn-light rounded-lg">Đang tạo các nút liên kết YouTube...</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Dữ liệu Phân tích BMI (Việt Nam)
+        const BMI_ANALYSIS = [
+            { min: -Infinity, max: 18.5, status: "Cân nặng thấp (Gầy)", color: "text-result-blue", bg: "bg-result-blue/20" },
+            { min: 18.5, max: 24.9, status: "Bình thường", color: "text-result-green", bg: "bg-result-green/20" },
+            { min: 25.0, max: 29.9, status: "Tiền béo phì", color: "text-result-yellow", bg: "bg-result-yellow/20" },
+            { min: 30.0, max: 34.9, status: "Béo phì độ I", color: "text-orange-500", bg: "bg-orange-500/20" },
+            { min: 35.0, max: 39.9, status: "Béo phì độ II", color: "text-result-red/80", bg: "bg-result-red/20" },
+            { min: 40.0, max: Infinity, status: "Béo phì độ III (Rất nguy hiểm)", color: "text-result-red", bg: "bg-result-red/20" },
+        ];
+
+        // Dữ liệu Phân tích WHR (Waist-Hip Ratio)
+        const WHR_ANALYSIS = {
+            male: [
+                { max: 0.9, status: "Lý tưởng", color: "text-result-green", bg: "bg-result-green/20" },
+                { max: 0.95, status: "Ít nguy hiểm", color: "text-result-yellow", bg: "bg-result-yellow/20" },
+                { max: 1.0, status: "Trung bình", color: "text-orange-500", bg: "bg-orange-500/20" },
+                { max: Infinity, status: "Rất nguy hiểm", color: "text-result-red", bg: "bg-result-red/20" },
+            ],
+            female: [
+                { max: 0.7, status: "Lý tưởng", color: "text-result-green", bg: "bg-result-green/20" },
+                { max: 0.8, status: "Ít nguy hiểm", color: "text-result-yellow", bg: "bg-result-yellow/20" },
+                { max: 0.85, status: "Trung bình", color: "text-orange-500", bg: "bg-orange-500/20" },
+                { max: Infinity, status: "Rất nguy hiểm", color: "text-result-red", bg: "bg-result-red/20" },
+            ]
+        };
+
+        // Dữ liệu Công thức Dinh dưỡng từ file "Đề xuất món ăn.docx"
+        const RECIPES_DATA = [
+            // Trích xuất dữ liệu từ file "Đề xuất món ăn.docx" và gán trạng thái BMI/Tình trạng cơ thể phù hợp
+            {
+                condition: "Cân nặng thấp (Gầy)", // Tương đương với trạng thái "Mệt mỏi/Ốm yếu" hoặc "Cần bổ sung năng lượng"
+                title: "Mệt mỏi/Ốm yếu & Tăng cân nhẹ (I)",
+                dishes: [
+                    { name: "Súp Trứng Tôm (hoặc Thịt băm)", ingredients: "Tôm tươi (hoặc thịt băm), Trứng gà, Nấm rơm, Bột năng/bột bắp, Gia vị.", steps: "Tôm/thịt băm xào sơ. Nấm luộc thái sợi. Đun sôi nước dùng, cho tôm/thịt và nấm. Hòa bột năng đổ vào khuấy. Đánh tan trứng gà, đổ từ từ vào súp. Nêm lại gia vị." },
+                    { name: "Cháo Đậu Đỏ", ingredients: "Đậu đỏ, Gạo tẻ, Nước, Đường (hoặc Muối), Dừa tươi (tùy chọn).", steps: "Ngâm đậu đỏ. Vo gạo. Ninh nhừ thành cháo. Thêm đường/muối. " },
+                    { name: "Canh Xương Hầm Cà Rốt và Khoai Tây", ingredients: "Xương heo/gà, Cà rốt, Khoai tây, Hành ngò, Gia vị.", steps: "Chần xương, hầm lấy nước dùng. Cà rốt và khoai tây cho vào hầm đến khi chín mềm. Nêm gia vị." },
+                    { name: "Khoai Lang Luộc/Hấp (ăn kèm sữa chua)", ingredients: "Khoai lang, Sữa chua (không đường hoặc ít đường), Hạt (hạnh nhân, óc chó).", steps: "Rửa sạch khoai lang, luộc hoặc hấp chín. Ăn kèm sữa chua và hạt. (Nguồn carbohydrate phức hợp, cung cấp năng lượng ổn định)." }
+                ]
+            },
+            {
+                condition: "Bình thường", // Tương đương với trạng thái "Cần bổ sung năng lượng" hoặc "Hệ tiêu hóa kém" (nếu muốn duy trì)
+                title: "Duy trì Năng lượng & Cân bằng",
+                dishes: [
+                    { name: "Bánh Mì Trứng Ngũ Cốc và Rau Xanh", ingredients: "Bánh mì nguyên cám, Trứng gà, Rau xanh (cải bó xôi hoặc rau mầm), Phô mai lát (tùy chọn).", steps: "Chiên trứng ốp la. Nướng bánh mì. Đặt rau xanh, trứng, phô mai lên bánh." },
+                    { name: "Salad Cá Hồi/Cá Ngừ với Rau Xanh", ingredients: "Cá hồi (hấp/áp chảo) hoặc cá ngừ đóng hộp, Rau xanh, Cà chua bi, Dầu oliu, Chanh, Tiêu.", steps: "Làm sạch rau. Cá hồi áp chảo. Làm sốt: Dầu oliu, chanh, muối, tiêu. Trộn cá, rau, cà chua với nước sốt. " },
+                    { name: "Đu Đủ Chín và Sữa Chua (ít đường)", ingredients: "Đu đủ chín, Sữa chua không đường (hoặc ít đường).", steps: "Đu đủ gọt vỏ, cắt miếng. Ăn kèm sữa chua. (Giúp tiêu hóa, giàu lợi khuẩn)." }
+                ]
+            },
+            {
+                condition: "Tiền béo phì", // Tương đương với trạng thái "Thừa cân/Ăn kiêng"
+                title: "Giảm cân & Cải thiện vóc dáng",
+                dishes: [
+                    { name: "Ức Gà Áp Chảo và Bông Cải Xanh Hấp", ingredients: "Ức gà, Bông cải xanh, Dầu oliu, Chanh, Tỏi, Gia vị.", steps: "Ức gà ướp tỏi, muối, tiêu, dầu oliu. Áp chảo. Bông cải xanh hấp/luộc chín. Vắt chanh lên ức gà khi ăn. " },
+                    { name: "Trứng Cuộn Rau Củ (Omelette)", ingredients: "Trứng gà, Các loại rau củ thái hạt lựu (ớt chuông, hành tây, cà rốt), Hành lá.", steps: "Xào sơ rau củ. Đổ trứng đánh tan vào, rắc rau củ. Chiên mỏng rồi cuộn lại." },
+                    { name: "Súp Bí Đỏ/Bí Ngòi", ingredients: "Bí đỏ/bí ngòi, Nước dùng rau củ, Sữa tươi không đường (tùy chọn), Hành tây.", steps: "Hành tây xào sơ. Bí đỏ/bí ngòi nấu với nước dùng đến khi mềm. Xay nhuyễn súp, nêm gia vị. (Ít calo)." }
+                ]
+            },
+            {
+                condition: "Béo phì độ I/II/III", // Tương đương với trạng thái "Thừa cân/Ăn kiêng" (tập trung giảm cân)
+                title: "Kiểm soát Calo Nghiêm ngặt",
+                dishes: [
+                    { name: "Ức Gà Áp Chảo và Bông Cải Xanh Hấp", ingredients: "Ức gà, Bông cải xanh, Dầu oliu, Chanh, Tỏi, Gia vị.", steps: "Ức gà ướp tỏi, muối, tiêu, dầu oliu. Áp chảo. Bông cải xanh hấp/luộc chín. Vắt chanh lên ức gà khi ăn. " },
+                    { name: "Trứng Cuộn Rau Củ (Omelette)", ingredients: "Trứng gà, Các loại rau củ thái hạt lựu (ớt chuông, hành tây, cà rốt), Hành lá.", steps: "Xào sơ rau củ. Đổ trứng đánh tan vào, rắc rau củ. Chiên mỏng rồi cuộn lại." },
+                    { name: "Súp Bí Đỏ/Bí Ngòi", ingredients: "Bí đỏ/bí ngòi, Nước dùng rau củ, Sữa tươi không đường (tùy chọn), Hành tây.", steps: "Hành tây xào sơ. Bí đỏ/bí ngòi nấu với nước dùng đến khi mềm. Xay nhuyễn súp, nêm gia vị. (Ít calo)." }
+                ]
+            },
+            {
+                condition: "Thiếu Sắt/Thiếu máu", // Trạng thái đặc biệt, hiển thị cho mọi người dùng
+                title: "Bổ sung Sắt & Dinh dưỡng",
+                dishes: [
+                    { name: "Canh Rau Ngót Thịt Băm", ingredients: "Rau ngót, Thịt nạc vai (hoặc thịt bò), Nước.", steps: "Thịt băm xào sơ. Nước sôi, thả rau ngót vào. Nấu nhanh, nêm gia vị." },
+                    { name: "Bò Xào Bông Cải/Cải Bó Xôi", ingredients: "Thịt bò, Bông cải xanh (hoặc cải bó xôi), Tỏi, Dầu ăn.", steps: "Thịt bò thái mỏng, xào nhanh lửa lớn. Rau xào riêng. Trộn thịt và rau lại. " },
+                    { name: "Nước Ép Củ Dền, Cà Rốt và Cam", ingredients: "Củ dền, Cà rốt, Cam (hoặc chanh dây), Nước.", steps: "Ép củ dền, cà rốt. Trộn nước ép với nước cam. (Giàu sắt và Vitamin C)." }
+                ]
+            },
+            {
+                condition: "Hệ tiêu hóa kém/Đầy hơi", // Trạng thái đặc biệt, hiển thị cho mọi người dùng
+                title: "Cải thiện Tiêu hóa",
+                dishes: [
+                    { name: "Canh Khoai Mỡ Tôm", ingredients: "Khoai mỡ, Tôm tươi, Nước, Ngò gai, Tỏi.", steps: "Tôm băm xào sơ. Nước sôi, cho khoai mỡ xay vào khuấy đều cho tan và canh sánh lại. 4. Cho tôm đã xào vào, nêm gia vị. Rắc ngò gai khi múc ra bát." },
+                    { name: "Cá Hấp (không dầu mỡ)", ingredients: "Cá (diêu hồng, lóc...), Gừng, Hành lá, Thì là, Nước tương.", steps: "Gừng, hành lá vào bụng cá. Hấp cá 15-20 phút. Ăn kèm rau thơm." },
+                    { name: "Đu Đủ Chín và Sữa Chua (ít đường)", ingredients: "Đu đủ chín, Sữa chua không đường (hoặc ít đường).", steps: "Đu đủ cắt miếng. Ăn kèm sữa chua. (Chứa enzyme tiêu hóa)." }
+                ]
+            },
+        ];
+
+        // Dữ liệu Bài tập tham khảo YouTube
+        const EXERCISE_LINKS = [
+            { name: "Khởi động toàn thân", url: "https://youtu.be/LnTQe-mpb_Q?si=IiDfIakk8Gq2uNXB" },
+            { name: "Thể dục buổi sáng", url: "https://youtu.be/e0LfNFqfCio?si=YWoRlbBPM9ziGoT" },
+            { name: "Giãn cơ buổi sáng", url: "https://youtu.be/S9rk7jnX4PY?si=dtstP95VxjFzZbPn" },
+            { name: "Bài tập tăng chiều cao", url: "https://youtu.be/3Tbl-6N0v5I?si=vckkJTHvRuV0GRSK" },
+            { name: "Cải thiện khuôn mặt (Face Yoga)", url: "https://www.youtube.com/@krtiger/videos" },
+            { name: "Bài tập cơ bụng (6-Pack)", url: "https://youtu.be/Z0U8LuVCwWQ?si=RvC58T_e-QyYbQV9" },
+            { name: "Bài tập cải thiện cho nữ", url: "https://www.youtube.com/@komorepeace" },
+            { name: "Yoga cơ bản", url: "https://www.youtube.com/watch?v=g7m32k_cE4Q" }, 
+            { name: "Thiền định/Thư giãn", url: "https://www.youtube.com/watch?v=O-6f5wQXEjk" }, 
+        ];
+
+
+        // ----------------------------------------------------
+        // I. Hàm xử lý UI/Tabs
+        // ----------------------------------------------------
+        function showTab(tabId) {
+            // Ẩn tất cả nội dung tab
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+
+            // Bỏ active khỏi tất cả nút tab
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('active', 'border-b-3', 'border-f59e0b');
+            });
+
+            // Hiển thị tab được chọn và đánh dấu active
+            document.getElementById(`content-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+
+            // Nếu chuyển sang tab "Công Thức Dinh Dưỡng" hoặc "Bài tập Tham khảo", đảm bảo dữ liệu đã render
+            if (tabId === 'nutrition' && document.getElementById('nutrition-recipes').dataset.rendered !== 'true') {
+                renderRecipes();
+            }
+            if (tabId === 'exercise-ref' && document.getElementById('exercise-links').dataset.rendered !== 'true') {
+                renderExerciseLinks();
+            }
+        }
+
+        // ----------------------------------------------------
+        // II. Hàm xử lý Tính toán và Phân tích
+        // ----------------------------------------------------
+
+        function getBmiAnalysis(bmi) {
+            for (const item of BMI_ANALYSIS) {
+                if (bmi >= item.min && bmi < item.max) {
+                    return item;
+                }
+            }
+            return { status: "Không xác định", color: "text-gray-500", bg: "bg-gray-200" };
+        }
+
+        function getWhrAnalysis(whr, gender) {
+            const analysisList = WHR_ANALYSIS[gender];
+            for (const item of analysisList) {
+                if (whr < item.max) {
+                    return item;
+                }
+            }
+            return { status: "Không xác định", color: "text-gray-500", bg: "bg-gray-200" };
+        }
+
+        function displayError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            document.getElementById('result-display').innerHTML = '<p class="text-center text-gray-500 italic">Vui lòng nhập thông tin và nhấn "Tính toán" để xem kết quả.</p>';
+            document.getElementById('health-recommendations').innerHTML = '<p class="text-center text-gray-500 italic updating-status">Vui lòng tính toán BMI/WHR ở tab 1 để nhận gợi ý sức khỏe...</p>';
+            document.getElementById('ai-hint').classList.add('hidden'); // Ẩn lời nhắc nếu có lỗi
+        }
+
+        async function calculateAndAnalyze() {
+            const weight = parseFloat(document.getElementById('weight').value);
+            const height = parseFloat(document.getElementById('height').value);
+            const waist = parseFloat(document.getElementById('waist').value);
+            const hip = parseFloat(document.getElementById('hip').value);
+            const gender = document.getElementById('gender').value;
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.classList.add('hidden'); // Ẩn thông báo lỗi trước khi tính toán mới
+            
+            // Xóa trạng thái AI cũ và lời nhắc
+            document.getElementById('ai-hint').classList.add('hidden'); 
+            document.getElementById('health-recommendations').innerHTML = '<p class="text-center text-gray-500 italic updating-status">Vui lòng tính toán BMI/WHR ở tab 1 để nhận gợi ý sức khỏe...</p>';
+            localStorage.removeItem('temp_analysis'); // Xóa dữ liệu phân tích tạm
+
+            // 1. Kiểm tra đầu vào
+            if (isNaN(weight) || isNaN(height) || isNaN(waist) || isNaN(hip) || weight <= 0 || height <= 0 || waist <= 0 || hip <= 0) {
+                displayError("Vui lòng nhập đầy đủ và chính xác các thông số (phải là số dương).");
+                return;
+            }
+
+            // 2. Tính toán BMI
+            const bmi = weight / (height * height);
+            let bmiSuggestion = ''; // Chứa HTML gợi ý
+
+            // 3. Xử lý logic Gợi ý BMI cố định (Hardcoded logic)
+            if (bmi < 18.5) {
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Mục tiêu: Tăng Cân Lành Mạnh</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Tăng cường các món ăn giàu calo và protein như thịt đỏ, cá, trứng, bơ, các loại hạt và sữa. Chia nhỏ bữa ăn trong ngày.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Tập trung vào các bài tập tăng cơ (cardio nhẹ kết hợp với tập tạ, squat, deadlift) để xây dựng khối cơ và tăng cân lành mạnh. <span class="font-bold text-result-blue">(Xem Công Thức ở Tab 3 để biết thêm chi tiết)</span>.</p>
+                `;
+            } else if (bmi >= 18.5 && bmi < 25) {
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Mục tiêu: Duy Trì & Nâng Cao Sức Khỏe</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Duy trì chế độ ăn cân bằng với đủ protein, chất xơ, vitamin từ rau củ quả. Hạn chế đồ ăn nhanh và đồ ngọt.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Duy trì tập luyện đều đặn (30-60 phút/ngày) với các bài tập cardio (chạy bộ, bơi lội) và rèn luyện sức mạnh (tập gym, yoga) để giữ gìn vóc dáng. <span class="font-bold text-result-green">(Tham khảo Bài Tập ở Tab 4)</span>.</p>
+                `;
+            } else if (bmi >= 25 && bmi < 30) {
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Mục tiêu: Giảm Cân & Kiểm Soát Thừa Cân</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Giảm lượng calo nạp vào bằng cách ăn ít tinh bột, đường và chất béo. Tăng cường rau xanh, trái cây và protein nạc. Uống nhiều nước. <span class="font-bold text-result-yellow">(Xem Công Thức Giảm Cân ở Tab 3)</span>.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Tăng cường các bài tập đốt calo như chạy bộ, đạp xe, nhảy dây. Kết hợp tập luyện sức bền để cơ thể săn chắc hơn.</p>
+                `;
+            } else if (bmi >= 30 && bmi < 35) {
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Mục tiêu: Giảm Béo Phì Độ I (Cần Kế Hoạch Nghiêm Ngặt)</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Xây dựng chế độ ăn kiêng nghiêm ngặt hơn, giảm khẩu phần ăn. Tập trung vào thực phẩm tươi, không qua chế biến. Cần tham khảo ý kiến chuyên gia dinh dưỡng.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Bắt đầu với các bài tập cường độ thấp như đi bộ nhanh, bơi lội, tập thể dục nhẹ nhàng để tránh chấn thương. Tăng dần cường độ theo thời gian.</p>
+                `;
+            } else if (bmi >= 35 && bmi < 40) {
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Cảnh báo: Béo Phì Độ II (Nguy Cơ Cao)</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Cần có sự tư vấn của bác sĩ hoặc chuyên gia dinh dưỡng để thiết lập kế hoạch giảm cân khoa học và an toàn.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Bắt đầu tập luyện dưới sự giám sát để đảm bảo an toàn. Các bài tập dưới nước (bơi lội, thể dục dưới nước) có thể là lựa chọn tốt để giảm áp lực lên khớp.</p>
+                `;
+            } else { // bmi >= 40
+                bmiSuggestion = `
+                    <h3 class="text-xl font-bold text-gray-900 border-b pb-2">Cảnh báo: Béo Phì Độ III (Rất Nguy Hiểm)</h3>
+                    <p class="mt-4"><strong>Món ăn:</strong> Tình trạng béo phì cấp độ III cần được can thiệp y tế. Tuyệt đối không tự ý áp dụng chế độ ăn kiêng khắc nghiệt mà không có sự chỉ định của bác sĩ.</p>
+                    <p class="mt-2"><strong>Bài tập:</strong> Chỉ tập luyện khi có sự cho phép và giám sát chặt chẽ của chuyên gia y tế. Tập trung vào các bài tập nhẹ nhàng, phục hồi chức năng.</p>
+                `;
+            }
+
+            // 4. Tính toán WHR
+            const whr = waist / hip;
+            const whrResult = getWhrAnalysis(whr, gender);
+
+            // 5. Thêm gợi ý WHR vào kết quả chung (nếu nguy hiểm)
+            let whrSuggestion = '';
+            if (whrResult.status.includes('nguy hiểm') || whrResult.status.includes('Trung bình')) {
+                whrSuggestion = `
+                    <div class="mt-6 p-4 border border-yellow-500 rounded-lg bg-yellow-50">
+                        <h4 class="font-bold text-orange-600">⚠️ Đánh giá WHR: ${whrResult.status}</h4>
+                        <p class="text-sm mt-1">Chỉ số này cho thấy phân bố mỡ ở bụng có thể gây nguy hiểm cho sức khỏe (nguy cơ mắc bệnh tim mạch, tiểu đường). Bạn nên:
+                            <ul class="list-disc list-inside ml-2 mt-1 text-sm">
+                                <li>Tập trung giảm mỡ bụng thông qua Cardio cường độ vừa phải.</li>
+                                <li>Hạn chế đồ uống có đường và chất béo chuyển hóa (trans fat).</li>
+                                <li>Tăng cường chất xơ hòa tan (yến mạch, đậu, táo) để giảm mỡ nội tạng.</li>
+                            </ul>
+                        </p>
+                    </div>
+                `;
+            }
+
+            // Ghép gợi ý BMI và WHR
+            document.getElementById('health-recommendations').innerHTML = bmiSuggestion + whrSuggestion;
+
+
+            // 6. Lưu lịch sử
+            const bmiResult = getBmiAnalysis(bmi); // Lấy lại kết quả phân tích chuẩn
+            saveToLocalStorage(bmi, bmiResult.status);
+            renderHistory();
+
+            // 7. Hiển thị kết quả Phân tích
+            const resultHtml = `
+                <div class="text-center">
+                    <h3 class="text-2xl font-bold mb-3">Chỉ số BMI: <span class="${bmiResult.color} text-3xl">${bmi.toFixed(2)}</span></h3>
+                    <p class="text-xl font-semibold p-2 rounded-lg ${bmiResult.bg} inline-block">${bmiResult.status}</p>
+
+                    <h4 class="text-lg font-bold mt-4 mb-2">Thang đo BMI</h4>
+                    <div class="bmi-scale-bar flex w-full h-4 rounded-full overflow-hidden mb-4 relative">
+                        <div class="bg-result-blue" style="width: 20%;" title="<18.5 (Gầy)"></div>
+                        <div class="bg-result-green" style="width: 30%;" title="18.5-24.9 (Bình thường)"></div>
+                        <div class="bg-result-yellow" style="width: 20%;" title="25.0-29.9 (Tiền béo phì)"></div>
+                        <div class="bg-orange-500" style="width: 15%;" title="30.0-34.9 (Béo phì I)"></div>
+                        <div class="bg-result-red" style="width: 15%;" title=">=35.0 (Béo phì II/III)"></div>
+                        ${renderBmiMarker(bmi)}
+                    </div>
+                </div>
+
+                <div class="border-t pt-4 mt-4">
+                    <h3 class="text-2xl font-bold mb-3">Chỉ số WHR: <span class="${whrResult.color} text-3xl">${whr.toFixed(2)}</span></h3>
+                    <p class="text-xl font-semibold p-2 rounded-lg ${whrResult.bg} inline-block">Đánh giá nguy cơ (Giới tính: ${gender === 'male' ? 'Nam' : 'Nữ'}): ${whrResult.status}</p>
+                    <p class="mt-2 text-sm text-gray-600">WHR là chỉ số đánh giá phân bố mỡ (Mỡ bụng/Mỡ mông) - nguy cơ mắc bệnh tim mạch, tiểu đường.</p>
+                </div>
+            `;
+            document.getElementById('result-display').innerHTML = resultHtml;
+
+            // 8. Hiển thị lời nhắc
+            document.getElementById('ai-hint').classList.remove('hidden');
+        }
+
+        /**
+         * Render marker trên thang BMI. Tính vị trí tương đối
+         * Giả định thang đo từ 15 đến 45 để hình dung
+         * @param {number} bmi - Chỉ số BMI hiện tại
+         */
+        function renderBmiMarker(bmi) {
+            const minScale = 15;
+            const maxScale = 45;
+            let positionPercent = (bmi - minScale) / (maxScale - minScale) * 100;
+            
+            // Giới hạn marker trong khoảng 0% - 100%
+            positionPercent = Math.max(0, Math.min(100, positionPercent));
+
+            return `
+                <div class="absolute top-0 bottom-0 w-1 bg-gray-900 rounded-full shadow-lg" 
+                     style="left: calc(${positionPercent}% - 2px);" 
+                     title="BMI hiện tại: ${bmi.toFixed(2)}">
+                </div>
+            `;
+        }
+
+
+        // ----------------------------------------------------
+        // III. Hàm xử lý Local Storage (Lịch sử BMI)
+        // ----------------------------------------------------
+
+        function getLocalStorageKey() {
+            // Dùng App ID và một khóa chung để tránh xung đột với các app khác
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-health-app';
+            return `bmi_history_${appId}`;
+        }
+
+        function saveToLocalStorage(bmi, status) {
+            try {
+                const key = getLocalStorageKey();
+                let history = JSON.parse(localStorage.getItem(key)) || [];
+                
+                const newEntry = {
+                    date: new Date().toISOString(),
+                    bmi: bmi.toFixed(2),
+                    status: status
+                };
+
+                // Giới hạn lịch sử 10 mục
+                history.unshift(newEntry);
+                if (history.length > 10) {
+                    history.pop();
+                }
+
+                localStorage.setItem(key, JSON.stringify(history));
+            } catch (error) {
+                console.error("Lỗi khi lưu vào Local Storage:", error);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const key = getLocalStorageKey();
+                const history = JSON.parse(localStorage.getItem(key));
+                return Array.isArray(history) ? history : [];
+            } catch (error) {
+                console.error("Lỗi khi đọc từ Local Storage:", error);
+                return [];
+            }
+        }
+
+        function renderHistory() {
+            const history = loadFromLocalStorage();
+            const historyDiv = document.getElementById('history-display');
+            historyDiv.innerHTML = '';
+
+            if (history.length === 0) {
+                historyDiv.innerHTML = '<p class="text-center text-sm text-gray-500 italic">Chưa có dữ liệu lịch sử BMI nào được ghi nhận.</p>';
+                return;
+            }
+
+            const listHtml = history.map(entry => {
+                const date = new Date(entry.date).toLocaleDateString('vi-VN', {
+                    day: '2-digit', month: '2-digit', year: 'numeric'
+                });
+                // Tìm màu sắc tương ứng với trạng thái để hiển thị
+                const bmiItem = BMI_ANALYSIS.find(item => item.status === entry.status);
+                const colorClass = bmiItem ? bmiItem.color : 'text-gray-700';
+
+                return `
+                    <div class="flex justify-between items-center py-1 border-b last:border-b-0">
+                        <span class="text-xs text-gray-500">${date}:</span>
+                        <span class="font-medium ${colorClass} text-sm">${entry.bmi} (${entry.status})</span>
+                    </div>
+                `;
+            }).join('');
+
+            historyDiv.innerHTML = listHtml;
+        }
+
+        // ----------------------------------------------------
+        // IV. Hàm xử lý Công thức Dinh dưỡng
+        // ----------------------------------------------------
+        function renderRecipes() {
+            const recipeDiv = document.getElementById('nutrition-recipes');
+            recipeDiv.dataset.rendered = 'true';
+            recipeDiv.innerHTML = ''; // Xóa trạng thái cập nhật
+
+            const recipeHtml = RECIPES_DATA.map(group => {
+                const dishesHtml = group.dishes.map(dish => `
+                    <div class="border border-gray-200 rounded-lg p-3 bg-white hover:shadow-lg transition">
+                        <h4 class="font-bold text-lg text-gray-800 mb-1">${dish.name}</h4>
+                        <p class="text-sm italic text-gray-600 mb-2">Nguyên liệu: ${dish.ingredients}</p>
+                        <details class="text-sm">
+                            <summary class="cursor-pointer font-semibold text-blue-600">Cách làm ngắn gọn</summary>
+                            <p class="mt-2 pl-4 border-l-2 border-blue-200">${dish.steps}</p>
+                        </details>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="bg-btn-light p-5 rounded-xl shadow-md">
+                        <h3 class="text-xl font-extrabold text-gray-900 border-b-2 border-gray-300 pb-2 mb-4">
+                            ${group.title} (${group.condition})
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            ${dishesHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            recipeDiv.innerHTML = recipeHtml;
+        }
+
+        // ----------------------------------------------------
+        // V. Hàm xử lý Bài tập Tham khảo
+        // ----------------------------------------------------
+        function renderExerciseLinks() {
+            const linksDiv = document.getElementById('exercise-links');
+            linksDiv.dataset.rendered = 'true';
+            linksDiv.innerHTML = ''; // Xóa trạng thái cập nhật
+
+            const linksHtml = EXERCISE_LINKS.map(link => `
+                <a href="${link.url}" target="_blank" class="action-button block text-center py-3 px-2 bg-btn-dark font-semibold text-gray-800 rounded-lg shadow-md hover:bg-btn-dark/80 transition-transform transform hover:scale-[1.03]">
+                    ${link.name}
+                </a>
+            `).join('');
+
+            linksDiv.innerHTML = linksHtml;
+        }
+
+        // ----------------------------------------------------
+        // VI. Khởi tạo
+        // ----------------------------------------------------
+        window.onload = function() {
+            // Hiển thị lịch sử khi tải trang
+            renderHistory();
+            // Khởi tạo tab Công thức và Bài tập (đã được ẩn, chỉ render khi chuyển tab)
+            renderRecipes();
+            renderExerciseLinks();
+            // Đảm bảo chỉ tab đầu tiên được hiển thị
+            showTab('calculator');
+        }
+
+    </script>
+</body>
+</html>
